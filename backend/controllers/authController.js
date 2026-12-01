@@ -1,13 +1,13 @@
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const transporter = require("../utills/transporter");
+const resend = require("../utills/email");
 const Role = require("../models/Role");
 
 
 const signup = async (req, res) => {
     try {
-      
+
         let { name, email, password, mobile, address } = req.body;
 
         let hashedPassword = await bcrypt.hash(password, 10);
@@ -46,7 +46,7 @@ const signup = async (req, res) => {
 
 const login = async (req, res) => {
     try {
-        let { email, password} = req.body;
+        let { email, password } = req.body;
 
         let user = await User.findOne({ email }).populate("role");
 
@@ -56,7 +56,7 @@ const login = async (req, res) => {
                 message: "Email not found"
             });
         }
-        if ( user.status=="inactive") {
+        if (user.status == "inactive") {
             return res.status(403).json({
                 message: "Your account is inactive. Please contact support."
             });
@@ -140,11 +140,11 @@ const forgotPassword = async (req, res) => {
 
         console.log("Saved OTP:", user.otp);
 
-        await transporter.sendMail({
-            from: "bhkothari03@gmail.com",
+        await resend.emails.send({
+            from: process.env.EMAIL_FROM,
             to: email,
             subject: "Your OTP",
-            text: `Your OTP is ${otp} `
+            text: `Your OTP is ${otp}`
         });
 
         console.log("Mail sent successfully");

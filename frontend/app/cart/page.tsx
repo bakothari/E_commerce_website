@@ -84,7 +84,7 @@ export default function CartPage() {
 
 function checkout() {
     const token = localStorage.getItem("token");
-
+       
     if (!token) {
         toast.error("Please log in to place your order");
         return;
@@ -94,6 +94,18 @@ function checkout() {
         toast.error("Your cart is empty");
         return;
     }
+
+    sessionStorage.setItem(
+        "checkout",
+        JSON.stringify({
+            source: "cart",
+            items: items.map((item) => ({
+                product: item._id,
+                variantId: item.variantId,
+                quantity: item.quantity
+            }))
+        })
+    );
 
     router.push("/checkout");
 }

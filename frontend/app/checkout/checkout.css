@@ -1,0 +1,400 @@
+.co-page {
+    --ink: #17231f;
+    --muted: #66726d;
+    --paper: #fbfaf7;
+    --line: #e3e6e1;
+    --field-line: #d9ddd8;
+    --forest: #1f4037;
+    --forest-dark: #173129;
+    --sand: #e9c27a;
+    --danger: #c0392b;
+
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 20px 56px;
+    color: var(--ink);
+    font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.co-page * {
+    box-sizing: border-box;
+}
+
+.co-title {
+    margin: 0 0 22px;
+    font-size: 1.8rem;
+    letter-spacing: -0.02em;
+}
+
+.co-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 60px 0;
+    color: var(--muted);
+}
+
+/* ================= layout ================= */
+.co-layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 22px;
+    align-items: start;
+}
+
+.co-main {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.co-card,
+.co-bill {
+    padding: 22px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.co-card h2,
+.co-bill h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    font-size: 1.1rem;
+}
+
+.co-bill {
+    position: sticky;
+    top: 20px;
+}
+
+/* ================= address + payment options ================= */
+.co-address-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.co-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1.5px solid var(--field-line);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.co-option:hover {
+    background: #fafbf9;
+}
+
+.co-option.selected {
+    border-color: var(--forest);
+    background: #f1f5f2;
+}
+
+.co-option input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--forest);
+    flex-shrink: 0;
+}
+
+.co-option-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+}
+
+.co-option-body strong {
+    color: var(--ink);
+    font-size: 0.97rem;
+}
+
+.co-tag {
+    margin-left: 6px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 600;
+    text-transform: capitalize;
+    color: var(--forest);
+    background: #e4ece7;
+    border-radius: 999px;
+}
+
+.co-tag.default {
+    color: #8a5a10;
+    background: #f6e8c9;
+}
+
+.co-pay-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: var(--sand);
+    background: var(--forest);
+    border-radius: 10px;
+}
+
+.co-icon-btn {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.co-icon-btn:hover {
+    color: var(--danger);
+    background: #fbeceb;
+}
+
+.co-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--forest);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.co-link-btn:hover {
+    text-decoration: underline;
+}
+
+/* ================= new address form ================= */
+.co-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.co-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.co-form input,
+.co-form select {
+    width: 100%;
+    padding: 12px 14px;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    outline: none;
+}
+
+.co-form input:focus,
+.co-form select:focus {
+    border-color: var(--forest);
+    box-shadow: 0 0 0 3px rgba(31, 64, 55, 0.14);
+}
+
+.co-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* ================= the bill ================= */
+.co-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    font-size: 0.95rem;
+}
+
+.co-line-name em {
+    font-style: normal;
+    color: var(--muted);
+}
+
+.co-line.total {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.co-bill hr {
+    margin: 10px 0;
+    border: none;
+    border-top: 1px solid var(--line);
+}
+
+/* ================= buttons + messages ================= */
+.co-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 22px;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    background: var(--forest);
+    border: 1px solid var(--forest);
+    border-radius: 8px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.co-btn:hover:not(:disabled) {
+    background: var(--forest-dark);
+}
+
+.co-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.co-btn.secondary {
+    color: var(--ink);
+    background: #fff;
+    border-color: var(--field-line);
+}
+
+.co-btn.secondary:hover:not(:disabled) {
+    background: #f4f6f3;
+}
+
+.co-btn.big {
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px;
+    font-size: 1rem;
+}
+
+.co-hint {
+    margin: 12px 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.co-hint.center {
+    text-align: center;
+}
+
+.co-error {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 12px 0 0;
+    font-size: 0.85rem;
+    color: var(--danger);
+}
+
+.co-spin {
+    animation: co-spin 0.9s linear infinite;
+}
+
+@keyframes co-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .co-spin {
+        animation: none;
+    }
+}
+
+/* ================= order placed ================= */
+.co-done {
+    max-width: 520px;
+    margin: 40px auto;
+    padding: 36px 28px;
+    text-align: center;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+}
+
+.co-done h1 {
+    margin: 8px 0;
+}
+
+.co-done p {
+    margin: 0 0 20px;
+    color: var(--muted);
+}
+
+.co-done-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    color: var(--sand);
+    background: var(--forest);
+    border-radius: 50%;
+}
+
+.co-done-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 22px;
+    padding: 16px;
+    text-align: left;
+    background: #f4f6f3;
+    border-radius: 10px;
+}
+
+.co-done-box div {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 0.92rem;
+}
+
+.co-done-box span {
+    color: var(--muted);
+}
+
+.co-done-box strong {
+    text-align: right;
+}
+
+/* ================= phones ================= */
+@media (max-width: 860px) {
+    .co-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .co-bill {
+        position: static;
+    }
+
+    .co-grid {
+        grid-template-columns: 1fr;
+    }
+}
