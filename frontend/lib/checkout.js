@@ -1,6 +1,6 @@
 // Helpers for the checkout. Put this file in  lib/checkout.js  of your Next.js app.
 
-export const API = "http://localhost:8080";
+export const API = process.env.NEXT_PUBLIC_API_URL;
 
 // Call your backend with the login token.
 //     const data = await api("/address/getall");

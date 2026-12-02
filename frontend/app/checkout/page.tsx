@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,6 +18,46 @@ import {
 } from "lucide-react";
 import { api } from "../../lib/checkout";
 import "./checkout.css";
+
+// ---------- types (these remove the "type 'never'" build errors) ----------
+type ApiError = Error & { status?: number };
+
+type Address = {
+    _id: string;
+    name: string;
+    phone: string;
+    line1: string;
+    city: string;
+    state: string;
+    pincode: string;
+    type: string;
+    isDefault?: boolean;
+};
+
+// what the cart / Buy now saves with startCheckout()
+type CheckoutItem = { product: string; variantId?: string; quantity: number };
+type CheckoutData = { source: string; items: CheckoutItem[] };
+
+// what POST /order/preview sends back
+type PreviewItem = { product: string; name: string; quantity: number; total: number };
+type Bill = {
+    subtotal: number;
+    deliveryFee: number;
+    tax: number;
+    taxPercent: number;
+    freeDeliveryAbove: number;
+    total: number;
+};
+type Preview = { items: PreviewItem[]; bill: Bill };
+
+// what POST /order/place sends back
+type PlacedOrder = {
+    orderNumber: string;
+    paymentMethod: string;
+    paymentStatus: string;
+    bill: { total: number };
+    address: Address;
+};
 
 // false = online methods are shown, but the order is only saved as "payment pending".
 // Set it to true after you connect a payment gateway (see the TODO in orderController.js).
@@ -40,7 +80,7 @@ const emptyAddress = {
     type: "home",
 };
 
-const money = (n) =>
+const money = (n?: number) =>
     `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 // TODO: clear YOUR cart here after an order that came from the cart.
@@ -48,15 +88,16 @@ const money = (n) =>
 // If your cart is saved in the backend, call your "clear cart" API here instead.
 const clearCart = () => {
     localStorage.removeItem("cart");
+    window.dispatchEvent(new Event("cart-change")); // updates the Navbar badge
 };
 
 export default function CheckoutPage() {
     const router = useRouter();
 
     const [loading, setLoading] = useState(true);
-    const [checkout, setCheckout] = useState(null);      // { source, items }
-    const [preview, setPreview] = useState(null);        // { items, bill }
-    const [addresses, setAddresses] = useState([]);
+    const [checkout, setCheckout] = useState<CheckoutData | null>(null);
+    const [preview, setPreview] = useState<Preview | null>(null);
+    const [addresses, setAddresses] = useState<Address[]>([]);
     const [maxAddresses, setMaxAddresses] = useState(3);
     const [addressId, setAddressId] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("cod");
@@ -68,10 +109,10 @@ export default function CheckoutPage() {
 
     const [placing, setPlacing] = useState(false);
     const [error, setError] = useState("");
-    const [order, setOrder] = useState(null);
+    const [order, setOrder] = useState<PlacedOrder | null>(null);
 
     // a failed request: not logged in -> login page, otherwise show the message
-    const handleError = (err) => {
+    const handleError = (err: ApiError) => {
         if (err.status === 401) {
             router.push("/login");     // change to your customer login page
             return;
@@ -79,8 +120,8 @@ export default function CheckoutPage() {
         setError(err.message);
     };
 
-    const loadAddresses = async (selectId) => {
-        const data = await api("/address/getall");
+    const loadAddresses = async (selectId?: string) => {
+        const data: { addresses: Address[]; maxAddresses?: number } = await api("/address/getall");
         setAddresses(data.addresses);
         setMaxAddresses(data.maxAddresses || 3);
 
@@ -100,9 +141,9 @@ export default function CheckoutPage() {
                 return;
             }
 
-            let saved = null;
+            let saved: CheckoutData | null = null;
             try {
-                saved = JSON.parse(sessionStorage.getItem("checkout"));
+                saved = JSON.parse(sessionStorage.getItem("checkout") ?? "null");
             }
             catch { /* nothing saved */ }
 
@@ -121,7 +162,7 @@ export default function CheckoutPage() {
                 setPreview(previewData);
             }
             catch (err) {
-                handleError(err);
+                handleError(err as ApiError);
             }
             finally {
                 setLoading(false);
@@ -132,12 +173,12 @@ export default function CheckoutPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const handleFormChange = (e) => {
+    const handleFormChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setForm({ ...form, [e.target.name]: e.target.value });
         setFormError("");
     };
 
-    const saveAddress = async (e) => {
+    const saveAddress = async (e: FormEvent) => {
         e.preventDefault();
 
         if (!form.name.trim()) return setFormError("Name is required");
@@ -149,31 +190,34 @@ export default function CheckoutPage() {
 
         try {
             setSavingAddress(true);
-            const data = await api("/address/create", { method: "POST", body: form });
+            const data: { address: Address } = await api("/address/create", { method: "POST", body: form });
             setForm(emptyAddress);
             await loadAddresses(data.address._id);
             setShowForm(false);
         }
         catch (err) {
-            setFormError(err.message);
-            if (err.status === 401) handleError(err);
+            const apiErr = err as ApiError;
+            setFormError(apiErr.message);
+            if (apiErr.status === 401) handleError(apiErr);
         }
         finally {
             setSavingAddress(false);
         }
     };
 
-    const deleteAddress = async (id) => {
+    const deleteAddress = async (id: string) => {
         try {
             await api(`/address/delete/${id}`, { method: "DELETE" });
             await loadAddresses(id === addressId ? "" : addressId);
         }
         catch (err) {
-            handleError(err);
+            handleError(err as ApiError);
         }
     };
 
     const placeOrder = async () => {
+        if (!checkout) return;
+
         if (!addressId) {
             setError("Please choose a delivery address");
             return;
@@ -183,7 +227,7 @@ export default function CheckoutPage() {
             setPlacing(true);
             setError("");
 
-            const data = await api("/order/place", {
+            const data: { order: PlacedOrder } = await api("/order/place", {
                 method: "POST",
                 body: {
                     items: checkout.items,
@@ -199,7 +243,7 @@ export default function CheckoutPage() {
             setOrder(data.order);
         }
         catch (err) {
-            handleError(err);
+            handleError(err as ApiError);
         }
         finally {
             setPlacing(false);
