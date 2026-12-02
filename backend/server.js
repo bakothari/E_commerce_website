@@ -28,6 +28,7 @@ app.use(express.json());
 
 const allowedOrigins = [
     "https://e-commerce-website-e852.vercel.app",
+    "https://e-commerce-website-8bs8.vercel.app",     // the new one
     "http://localhost:5173",
     "http://localhost:3000"
 ];
@@ -38,12 +39,11 @@ app.use(cors({
             callback(null, true);
         } else {
             console.log("Blocked by CORS:", origin);
-            callback(new Error("Not allowed by CORS"));
+            callback(null, false);       // blocks it without throwing an error
         }
     },
     credentials: true
 }));
-
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.get("/", (req, res) => {
