@@ -27,8 +27,10 @@ const PORT = process.env.PORT || 8080;
 app.use(express.json());
 
 const allowedOrigins = [
+    "https://ecommercewebsite-frontend.vercel.app",
+    "https://e-commerce-website-fklg.vercel.app",
     "https://e-commerce-website-e852.vercel.app",
-    "https://e-commerce-website-8bs8.vercel.app",     // the new one
+    "https://e-commerce-website-8bs8.vercel.app",
     "http://localhost:5173",
     "http://localhost:3000"
 ];
