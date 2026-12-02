@@ -1,7 +1,7 @@
 const User = require("../models/User");
 const Role = require("../models/Role");
 const bcrypt = require("bcrypt");
-const transporter = require("../utills/email");
+const transporter = require("../utills/transporter");
 const crypto = require("crypto")
 
 

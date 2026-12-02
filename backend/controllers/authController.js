@@ -1,7 +1,7 @@
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const resend = require("../utills/email");
+const transporter = require("../utills/transporter");
 const Role = require("../models/Role");
 
 
@@ -114,6 +114,7 @@ const login = async (req, res) => {
 };
 
 
+
 const forgotPassword = async (req, res) => {
     try {
         let { email } = req.body;
@@ -132,22 +133,26 @@ const forgotPassword = async (req, res) => {
             100000 + Math.random() * 900000
         ).toString();
 
-        console.log("Generated OTP:", otp);
-
         user.otp = otp;
 
         await user.save();
 
-        console.log("Saved OTP:", user.otp);
-
-        await resend.emails.send({
-            from: process.env.EMAIL_FROM,
+        await transporter.sendMail({
+            from: process.env.EMAIL_USER,
             to: email,
             subject: "Your OTP",
             text: `Your OTP is ${otp}`
         });
 
-        console.log("Mail sent successfully");
+        if (result.error) {
+            console.log("Resend error:", result.error);
+
+            return res.status(500).json({
+                message: "OTP sending failed"
+            });
+        }
+
+        console.log("Email ID:", result.data.id);
 
         return res.status(200).json({
             message: "OTP sent successfully"
@@ -161,6 +166,7 @@ const forgotPassword = async (req, res) => {
         });
     }
 };
+
 
 
 const checkOtp = async (req, res) => {
