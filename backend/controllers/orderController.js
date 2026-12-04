@@ -9,6 +9,11 @@ const Order = require("../models/Order");
 const ProductVariant = require("../models/ProductVariant");
 const { calculateBill, round } = require("../utills/bill");
 console.log("ORDER MODEL ADDRESS TYPE:", Order.schema.path("address").instance);
+console.log("ORDER MODEL PATH:", require.resolve("../models/Order"));
+
+console.log("ORDER ADDRESS TYPE:", Order.schema.path("address").instance);
+
+console.log("ORDER ADDRESS SCHEMA:", Order.schema.path("address").schema);
 // ---------------------------------------------------------------------------
 // If your Product fields have other names, change these 4 lines only.
 const getName = (p) => p.name;
