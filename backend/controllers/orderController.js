@@ -71,7 +71,10 @@ const buildLines = async (items) => {
     let products = await Product.find({ _id: { $in: ids } });
     console.log("REQUESTED IDS:", ids);
     console.log("FOUND PRODUCTS:", products.map(p => p._id));
-
+    console.log("PRODUCT NAME:", product.name);
+    console.log("PRODUCT PRICE:", product.price);
+    console.log("PRODUCT DISCOUNT PRICE:", product.discountPrice);
+    console.log("FULL PRODUCT:", product.toObject());
     let lines = [];
 
     for (let id of ids) {
