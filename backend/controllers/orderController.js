@@ -6,14 +6,20 @@
 const Product = require("../models/Product");     // <-- your product model
 const Address = require("../models/Address");
 const Order = require("../models/Order");
+const ProductVariant = require("../models/ProductVariant");
 const { calculateBill, round } = require("../utills/bill");
 
 // ---------------------------------------------------------------------------
 // If your Product fields have other names, change these 4 lines only.
 const getName = (p) => p.name;
-const getImage = (p) => (Array.isArray(p.images) ? p.images[0] : p.image) || "";
-const getPrice = (p) => Number(p.discountPrice > 0 ? p.discountPrice : p.price);
-const isAvailable = (p) => !p.isDeleted && p.status !== "inactive";
+
+const getImage = (p, variant) =>
+    (Array.isArray(variant.images) && variant.images.length > 0
+        ? variant.images[0]
+        : p.images?.[0]) || "";
+
+const isAvailable = (p, variant) =>
+    p.isActive !== false && variant.status !== "inactive";
 // ---------------------------------------------------------------------------
 
 // The product id and the quantity of one item. These shapes are accepted:
@@ -49,61 +55,102 @@ const buildLines = async (items) => {
         return { error: "Too many items in one order" };
     }
 
-    // the same product twice becomes one line
     let wanted = new Map();
 
     for (let [index, item] of items.entries()) {
-        let id = getProductId(item);
+
+        let productId = getProductId(item);
+        let variantId = item?.variantId;
+
+        if (variantId && typeof variantId === "object") {
+            variantId = variantId._id ?? variantId.id;
+        }
+
         let quantity = getQuantity(item);
 
-        if (!id) {
-            return { error: `Item ${index + 1} has no product id. Send it as productId.` };
+        if (!productId) {
+            return { error: `Item ${index + 1} has no product id` };
+        }
+
+        if (!variantId) {
+            return { error: `Item ${index + 1} has no variant id` };
         }
 
         if (!Number.isInteger(quantity) || quantity < 1) {
-            return { error: `Item ${index + 1} has no valid quantity. Send a whole number as quantity.` };
+            return { error: `Item ${index + 1} has no valid quantity` };
         }
 
-        wanted.set(id, (wanted.get(id) || 0) + quantity);
+        let key = String(variantId);
+
+        if (wanted.has(key)) {
+            let existing = wanted.get(key);
+
+            if (existing.productId !== productId) {
+                return { error: "Invalid product variant" };
+            }
+
+            existing.quantity += quantity;
+        } else {
+            wanted.set(key, {
+                productId,
+                variantId: key,
+                quantity
+            });
+        }
     }
 
-    let ids = [...wanted.keys()];
-    let products = await Product.find({ _id: { $in: ids } });
-    console.log("REQUESTED IDS:", ids);
-    console.log("FOUND PRODUCTS:", products.map(p => p._id));
-    console.log("PRODUCT NAME:", product.name);
-    console.log("PRODUCT PRICE:", product.price);
-    console.log("PRODUCT DISCOUNT PRICE:", product.discountPrice);
-    console.log("FULL PRODUCT:", product.toObject());
+    let variantIds = [...wanted.keys()];
+    let productIds = [...new Set([...wanted.values()].map(item => item.productId))];
+
+    let products = await Product.find({
+        _id: { $in: productIds }
+    });
+
+    let variants = await ProductVariant.find({
+        _id: { $in: variantIds }
+    });
+
     let lines = [];
 
-    for (let id of ids) {
-        let product = products.find((p) => String(p._id) === id);
-        let quantity = wanted.get(id);
+    for (let variantId of variantIds) {
 
-        if (!product || !isAvailable(product)) {
-            return { error: "A product in your order is not available any more" };
+        let item = wanted.get(variantId);
+
+        let product = products.find(
+            p => String(p._id) === item.productId
+        );
+
+        let variant = variants.find(
+            v => String(v._id) === variantId
+        );
+
+        let quantity = item.quantity;
+
+        if (
+            !product ||
+            !variant ||
+            String(variant.product) !== String(product._id) ||
+            !isAvailable(product, variant)
+        ) {
+            return { error: "A product or variant in your order is not available any more" };
         }
 
         if (quantity > MAX_QUANTITY) {
-            return { error: `You can buy at most ${MAX_QUANTITY} of one product` };
+            return { error: `You can buy at most ${MAX_QUANTITY} of one variant` };
         }
 
-        // only checked when your product has a numeric "stock" field
-        if (typeof product.stock === "number" && product.stock < quantity) {
-            return { error: `${getName(product)} has only ${product.stock} left` };
-        }
-
-        let price = getPrice(product);
+        let price = Number(variant.sellingPrice);
 
         if (!(price > 0)) {
-            return { error: `${getName(product)} has no price` };
+            return { error: `${getName(product)} has no valid selling price` };
         }
 
         lines.push({
             product: product._id,
-            name: getName(product),
-            image: getImage(product),
+            name: variant.name
+                ? `${getName(product)} - ${variant.name}`
+                : getName(product),
+            image: getImage(product, variant),
             price: price,
             quantity: quantity,
             total: round(price * quantity)
@@ -112,7 +159,6 @@ const buildLines = async (items) => {
 
     return { lines };
 };
-
 
 // "ORD-20261117-483920"
 const makeOrderNumber = () => {
@@ -216,12 +262,7 @@ const placeOrder = async (req, res) => {
         });
 
         // lower the stock (only for products that have a numeric stock field)
-        for (let line of lines) {
-            await Product.updateOne(
-                { _id: line.product, stock: { $gte: line.quantity } },
-                { $inc: { stock: -line.quantity } }
-            );
-        }
+        
 
         return res.status(201).json({
             message: "Order placed successfully",
