@@ -16,6 +16,23 @@ const getPrice = (p) => Number(p.discountPrice > 0 ? p.discountPrice : p.price);
 const isAvailable = (p) => !p.isDeleted && p.status !== "inactive";
 // ---------------------------------------------------------------------------
 
+// The product id and the quantity of one item. These shapes are accepted:
+//     { productId: "abc", quantity: 2 }
+//     { product: "abc", qty: 2 }
+//     { product: { _id: "abc", ... }, quantity: 2 }      (a cart item with the product inside)
+// Do NOT send the id of the cart item itself, it must be the id of the PRODUCT.
+const getProductId = (item) => {
+    let raw = item?.productId ?? item?.product;
+
+    if (raw && typeof raw === "object") {
+        raw = raw._id ?? raw.id;
+    }
+
+    return raw ? String(raw) : "";
+};
+
+const getQuantity = (item) => Number(item?.quantity ?? item?.qty);
+
 const MAX_QUANTITY = 10;      // most of one product in one order
 const MAX_LINES = 30;         // most different products in one order
 const PAYMENT_METHODS = ["cod", "upi", "card", "netbanking"];
@@ -35,12 +52,16 @@ const buildLines = async (items) => {
     // the same product twice becomes one line
     let wanted = new Map();
 
-    for (let item of items) {
-        let id = String(item?.productId || "");
-        let quantity = Number(item?.quantity);
+    for (let [index, item] of items.entries()) {
+        let id = getProductId(item);
+        let quantity = getQuantity(item);
 
-        if (!id || !Number.isInteger(quantity) || quantity < 1) {
-            return { error: "An item in the order is not valid" };
+        if (!id) {
+            return { error: `Item ${index + 1} has no product id. Send it as productId.` };
+        }
+
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            return { error: `Item ${index + 1} has no valid quantity. Send a whole number as quantity.` };
         }
 
         wanted.set(id, (wanted.get(id) || 0) + quantity);
@@ -48,6 +69,8 @@ const buildLines = async (items) => {
 
     let ids = [...wanted.keys()];
     let products = await Product.find({ _id: { $in: ids } });
+    console.log("REQUESTED IDS:", ids);
+    console.log("FOUND PRODUCTS:", products.map(p => p._id));
 
     let lines = [];
 
@@ -95,11 +118,9 @@ const makeOrderNumber = () => {
     return `ORD-${date}-${random}`;
 };
 
-
 // ---------- PREVIEW: the lines and the bill ----------
 const previewOrder = async (req, res) => {
     try {
-
         let { error, lines } = await buildLines(req.body.items);
 
         if (error) {
@@ -115,22 +136,23 @@ const previewOrder = async (req, res) => {
     catch (err) {
         console.log(err);
 
-        // a product id that is not a real id
         if (err.name === "CastError") {
-            return res.status(400).json({ message: "An item in the order is not valid" });
+            return res.status(400).json({
+                message: "A product id is not valid. It must be the _id of the product."
+            });
         }
 
         return res.status(500).json({ message: "Could not prepare the bill" });
     }
 };
 
-
 // ---------- PLACE THE ORDER ----------
 const placeOrder = async (req, res) => {
     try {
-
+        console.log("PLACE ORDER API HIT");
+        console.log("BODY:", req.body);
         let { items, addressId, paymentMethod, source } = req.body;
-
+       
         if (!PAYMENT_METHODS.includes(paymentMethod)) {
             return res.status(400).json({ message: "Please choose a payment method" });
         }
@@ -208,7 +230,7 @@ const placeOrder = async (req, res) => {
         console.log(err);
 
         if (err.name === "CastError") {
-            return res.status(400).json({ message: "The order has an item or address that is not valid" });
+            return res.status(400).json({ message: "A product id or the address id is not valid. They must be real _id values." });
         }
 
         return res.status(500).json({ message: "Order could not be placed" });
