@@ -20,7 +20,8 @@ const roleRoutes = require("./routes/roleRoutes");
 const emailTemplateRoutes = require("./routes/emailRoutes");
 const addressRoutes = require("./routes/addressRoutes");
 const orderRoutes = require("./routes/orderRotes");
-
+const deliveryRoutes = require("./routes/deliveryRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 const app = express();
 const PORT = process.env.PORT || 8080;
 
@@ -73,6 +74,7 @@ app.use("/email-template", emailTemplateRoutes);
 app.use("/user", require("./routes/profileRoutes"));
 app.use("/address", addressRoutes);
 app.use("/order", orderRoutes);
+
 db()
     .then(() => {
         app.listen(PORT, () => {

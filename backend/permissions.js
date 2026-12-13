@@ -64,8 +64,9 @@ const PERMISSIONS = {
     ORDER_DELETE: "order.delete",
 
     // ---------- delivery ----------
-    DELIVERY_READ_ASSIGNED: "delivery.read_assigned",
+    DELIVERY_READ: "delivery.read",
     DELIVERY_UPDATE_STATUS: "delivery.update_status",
+    DELIVERY_ASSIGNED: "delivery.assign",
 
     // ---------- support ----------
     SUPPORT_READ: "support.read",
