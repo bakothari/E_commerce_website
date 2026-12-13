@@ -152,13 +152,20 @@ const createPayment = async (req, res) => {
 
 
 // ---------- 2. VERIFY (called by the browser after the payment window succeeds) ----------
+
 const verifyPayment = async (req, res) => {
     try {
-
-        let { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+        let {
+            orderId,
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature
+        } = req.body;
 
         if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-            return res.status(400).json({ message: "Payment details are missing" });
+            return res.status(400).json({
+                message: "Payment details are missing"
+            });
         }
 
         let payment = await Payment.findOne({
@@ -168,29 +175,62 @@ const verifyPayment = async (req, res) => {
         });
 
         if (!payment) {
-            return res.status(404).json({ message: "Payment not found for this order" });
+            return res.status(404).json({
+                message: "Payment not found"
+            });
         }
 
-        if (!isValidPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
-            return res.status(400).json({ message: "Payment could not be verified" });
+        if (!isValidPaymentSignature(
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature
+        )) {
+            return res.status(400).json({
+                message: "Invalid payment signature"
+            });
         }
 
-        let order = await markPaid(payment, razorpay_payment_id, { verifiedByBrowser: true });
+        // Fetch actual payment details from Razorpay
+        let razorpay = getClient();
 
-        return res.status(200).json({
-            message: "Payment successful",
-            order: order
+        let razorpayPayment = await razorpay.payments.fetch(
+            razorpay_payment_id
+        );
+
+        if (
+            razorpayPayment.order_id !== razorpay_order_id ||
+            razorpayPayment.amount !== toPaise(payment.amount) ||
+            razorpayPayment.currency !== "INR"
+        ) {
+            return res.status(400).json({
+                message: "Payment details do not match"
+            });
+        }
+
+        if (razorpayPayment.status !== "captured") {
+            return res.status(200).json({
+                message: "Payment is not captured yet",
+                paymentStatus: razorpayPayment.status
+            });
+        }
+
+        let order = await markPaid(payment, razorpay_payment_id, {
+            verifiedByBrowser: true,
+            method: razorpayPayment.method
         });
 
-    }
-    catch (err) {
+        return res.status(200).json({
+            success: true,
+            message: "Payment successful",
+            order
+        });
+
+    } catch (err) {
         console.log(err);
 
-        if (err.name === "CastError") {
-            return res.status(400).json({ message: "Order id is not valid" });
-        }
-
-        return res.status(500).json({ message: "Payment verification failed" });
+        return res.status(500).json({
+            message: "Payment verification failed"
+        });
     }
 };
 
