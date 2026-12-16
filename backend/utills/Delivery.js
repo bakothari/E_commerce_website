@@ -1,58 +1,132 @@
-// Everything that talks to Razorpay or checks a Razorpay signature.
-// The keys are read from the environment (Render -> Environment, and your local .env):
-//     RAZORPAY_KEY_ID          rzp_test_...
-//     RAZORPAY_KEY_SECRET      the secret that goes with it   (never put it in the frontend or in Git)
-//     RAZORPAY_WEBHOOK_SECRET  the secret you type when you create the webhook in the dashboard
+// utills/Delivery.js
+// Creates the delivery for an order and assigns a delivery partner to it.
+//
+//   createDeliveryForOrder(order)  -> safe to call many times for the same order
+//                                     (paid by browser + webhook, or COD at placing time)
+//   assignPendingDeliveries()      -> gives a partner to deliveries still waiting for one
+//                                     (call it when a partner goes online / becomes available)
 
-const crypto = require("crypto");
-const Razorpay = require("razorpay");
+const Delivery = require("../models/Delivery");
+const DeliveryPartner = require("../models/DeliveryPartner");
+const Store = require("../models/Store");
 
-const getClient = () => {
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+// deliveries that still keep a partner busy
+const OPEN_STATUSES = ["ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"];
 
-    if (!keyId || !keySecret) {
-        throw new Error("Razorpay keys are missing. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.");
+// 4 digit code. The customer tells it to the partner when the order arrives.
+const makeOtp = () => String(Math.floor(1000 + Math.random() * 9000));
+
+// Which store sends this order?
+// Your Delivery needs a store. If your Order already saves one, it is used.
+// Otherwise the first store is used. CHANGE THIS to your own rule
+// (for example: the store that has the stock in StoreInventory).
+const findStoreId = async (order) => {
+    if (order.store) return order.store;
+
+    const store = await Store.findOne().sort({ createdAt: 1 });
+    return store ? store._id : null;
+};
+
+// the ready partner who has the fewest open deliveries right now
+const pickPartner = async () => {
+    const partners = await DeliveryPartner.find({
+        status: "ACTIVE",
+        isOnline: true,
+        isAvailable: true
+    });
+
+    if (partners.length === 0) return null;
+
+    const busy = await Delivery.aggregate([
+        {
+            $match: {
+                deliveryPartner: { $in: partners.map((p) => p._id) },
+                deliveryStatus: { $in: OPEN_STATUSES }
+            }
+        },
+        { $group: { _id: "$deliveryPartner", count: { $sum: 1 } } }
+    ]);
+
+    const load = new Map(busy.map((b) => [String(b._id), b.count]));
+
+    let best = partners[0];
+
+    for (const partner of partners) {
+        if ((load.get(String(partner._id)) || 0) < (load.get(String(best._id)) || 0)) {
+            best = partner;
+        }
     }
 
-    return new Razorpay({ key_id: keyId, key_secret: keySecret });
+    return best;
 };
 
-// Razorpay wants the amount in paise: 499.50 rupees -> 49950
-const toPaise = (rupees) => Math.round(Number(rupees) * 100);
+const assignPartner = async (delivery) => {
+    const partner = await pickPartner();
 
-const sign = (text, secret) =>
-    crypto.createHmac("sha256", secret).update(text).digest("hex");
+    if (!partner) {
+        return delivery;       // stays PENDING until a partner is free
+    }
 
-// compares two texts in a way that does not leak how much of them matched
-const sameText = (a, b) => {
-    let x = Buffer.from(String(a));
-    let y = Buffer.from(String(b));
-    return x.length === y.length && crypto.timingSafeEqual(x, y);
+    delivery.deliveryPartner = partner._id;
+    delivery.deliveryStatus = "ASSIGNED";
+    delivery.pickupTime = new Date();
+    await delivery.save();
+
+    return delivery;
 };
 
-// The payment window gives the browser three values. Only Razorpay + our secret can make a
-// matching signature, so a match proves this payment is real.
-const isValidPaymentSignature = (razorpayOrderId, razorpayPaymentId, signature) => {
-    let secret = process.env.RAZORPAY_KEY_SECRET;
+const createDeliveryForOrder = async (order) => {
+    if (!order) return null;
 
-    if (!secret || !razorpayOrderId || !razorpayPaymentId || !signature) return false;
+    // one delivery per order
+    let existing = await Delivery.findOne({ order: order._id });
 
-    return sameText(sign(`${razorpayOrderId}|${razorpayPaymentId}`, secret), signature);
+    if (existing) {
+        if (!existing.deliveryPartner && existing.deliveryStatus === "PENDING") {
+            await assignPartner(existing);
+        }
+        return existing;
+    }
+
+    const storeId = await findStoreId(order);
+
+    if (!storeId) {
+        throw new Error("No store found for this order");
+    }
+
+    const delivery = await Delivery.create({
+        order: order._id,
+        store: storeId,
+        deliveryStatus: "PENDING",
+        deliveryOtp: makeOtp(),
+        deliveryAddress: {
+            name: order.address?.name,
+            phone: order.address?.phone,
+            line1: order.address?.line1,
+            city: order.address?.city,
+            state: order.address?.state,
+            pincode: order.address?.pincode,
+            type: order.address?.type
+        }
+    });
+
+    return assignPartner(delivery);
 };
 
-// Webhooks are signed over the RAW body (the exact bytes Razorpay sent).
-const isValidWebhookSignature = (rawBody, signature) => {
-    let secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+const assignPendingDeliveries = async () => {
+    const waiting = await Delivery.find({
+        deliveryStatus: "PENDING",
+        deliveryPartner: null
+    }).sort({ createdAt: 1 });
 
-    if (!secret || !signature || !Buffer.isBuffer(rawBody)) return false;
+    for (const delivery of waiting) {
+        await assignPartner(delivery);
+    }
 
-    return sameText(sign(rawBody, secret), signature);
+    return waiting.length;
 };
 
 module.exports = {
-    getClient,
-    toPaise,
-    isValidPaymentSignature,
-    isValidWebhookSignature
+    createDeliveryForOrder,
+    assignPendingDeliveries
 };
