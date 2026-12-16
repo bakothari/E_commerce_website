@@ -74,7 +74,7 @@ app.use("/email-template", emailTemplateRoutes);
 app.use("/user", require("./routes/profileRoutes"));
 app.use("/address", addressRoutes);
 app.use("/order", orderRoutes);
-
+app.use("/payment",paymentRoutes)
 db()
     .then(() => {
         app.listen(PORT, () => {
