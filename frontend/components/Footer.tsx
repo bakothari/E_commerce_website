@@ -115,7 +115,7 @@ export default function Footer() {
 
             <ul className="space-y-3 text-sm">
               {[
-                { name: "My Orders", href: "/my-orders" },
+                { name: "My Orders", href: "/orders" },
                 { name: "Wishlist", href: "/wishlist" },
                 { name: "Shopping Cart", href: "/cart" },
                 { name: "FAQs", href: "/faq" },
