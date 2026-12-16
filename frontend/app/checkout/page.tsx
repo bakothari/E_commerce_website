@@ -17,9 +17,10 @@ import {
     Loader2,
 } from "lucide-react";
 import { api } from "../../lib/checkout";
+import { placeAndPay } from "../../lib/Razorpay";
 import "./checkout.css";
 
-// ---------- types (these remove the "type 'never'" build errors) ----------
+// ---------- types ----------
 type ApiError = Error & { status?: number };
 
 type Address = {
@@ -50,7 +51,7 @@ type Bill = {
 };
 type Preview = { items: PreviewItem[]; bill: Bill };
 
-// what POST /order/place sends back
+// what POST /order/place (or /payment/verify) sends back
 type PlacedOrder = {
     orderNumber: string;
     paymentMethod: string;
@@ -58,10 +59,6 @@ type PlacedOrder = {
     bill: { total: number };
     address: Address;
 };
-
-// false = online methods are shown, but the order is only saved as "payment pending".
-// Set it to true after you connect a payment gateway (see the TODO in orderController.js).
-const ONLINE_PAYMENT_CONNECTED = false;
 
 const PAYMENT_METHODS = [
     { id: "cod", label: "Cash on Delivery", hint: "Pay when your order arrives", icon: Banknote },
@@ -110,6 +107,9 @@ export default function CheckoutPage() {
     const [placing, setPlacing] = useState(false);
     const [error, setError] = useState("");
     const [order, setOrder] = useState<PlacedOrder | null>(null);
+
+    // the order that is already saved but not paid yet (customer closed the payment window)
+    const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
     // a failed request: not logged in -> login page, otherwise show the message
     const handleError = (err: ApiError) => {
@@ -193,6 +193,7 @@ export default function CheckoutPage() {
             const data: { address: Address } = await api("/address/create", { method: "POST", body: form });
             setForm(emptyAddress);
             await loadAddresses(data.address._id);
+            setPendingOrderId(null);
             setShowForm(false);
         }
         catch (err) {
@@ -209,6 +210,7 @@ export default function CheckoutPage() {
         try {
             await api(`/address/delete/${id}`, { method: "DELETE" });
             await loadAddresses(id === addressId ? "" : addressId);
+            setPendingOrderId(null);
         }
         catch (err) {
             handleError(err as ApiError);
@@ -227,20 +229,28 @@ export default function CheckoutPage() {
             setPlacing(true);
             setError("");
 
-            const data: { order: PlacedOrder } = await api("/order/place", {
-                method: "POST",
-                body: {
-                    items: checkout.items,
-                    addressId,
-                    paymentMethod,
-                    source: checkout.source,
-                },
+            // COD  -> saves the order
+            // UPI / card / net banking -> saves the order, then opens the Razorpay window
+            const result = await placeAndPay({
+                items: checkout.items,
+                addressId,
+                paymentMethod,
+                source: checkout.source,
+                pendingOrderId,
             });
 
+            if (result.status === "cancelled") {
+                // the order is saved; clicking Pay again uses the SAME order
+                setPendingOrderId(result.orderId || null);
+                setError("Payment was not completed. Click Pay to try again.");
+                return;
+            }
+
+            setPendingOrderId(null);
             sessionStorage.removeItem("checkout");
             if (checkout.source === "cart") clearCart();
 
-            setOrder(data.order);
+            setOrder(result.order);
         }
         catch (err) {
             handleError(err as ApiError);
@@ -332,7 +342,10 @@ export default function CheckoutPage() {
                                         type="radio"
                                         name="address"
                                         checked={addressId === a._id}
-                                        onChange={() => setAddressId(a._id)}
+                                        onChange={() => {
+                                            setAddressId(a._id);
+                                            setPendingOrderId(null);
+                                        }}
                                     />
                                     <span className="co-option-body">
                                         <strong>
@@ -433,10 +446,9 @@ export default function CheckoutPage() {
                             })}
                         </div>
 
-                        {online && !ONLINE_PAYMENT_CONNECTED && (
+                        {online && (
                             <p className="co-hint">
-                                Online payment is not connected yet. Your order will be saved with the
-                                payment marked as pending.
+                                A secure Razorpay window will open when you click Pay.
                             </p>
                         )}
                     </section>
@@ -485,7 +497,7 @@ export default function CheckoutPage() {
                         disabled={placing || !bill || !addressId}
                     >
                         {placing ? (
-                            <><Loader2 size={18} className="co-spin" /> Placing order...</>
+                            <><Loader2 size={18} className="co-spin" /> {online ? "Opening payment..." : "Placing order..."}</>
                         ) : online ? (
                             `Pay ${money(bill?.total)}`
                         ) : (
