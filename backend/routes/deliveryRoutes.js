@@ -14,6 +14,10 @@ const {
 } = require("../controllers/deliveryController");
 
 const { nearbyPartners, assignManually, autoAssign ,listDeliveries} = require("../controllers/deliveryAssignController");
+const { partnerUsers, createPartner } = require("../controllers/deliveryAssignController");
+
+router.get("/partner-users", auth, authorize("delivery.assign"), partnerUsers);
+router.post("/partners", auth, authorize("delivery.assign"), createPartner);
 router.get("/getall", auth, authorize("delivery.read"), getAllDeliveries);
 
 router.get("/suggest/:id", auth, authorize("delivery.assign"), getSuggestions);

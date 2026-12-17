@@ -7,6 +7,8 @@
 const Delivery = require("../models/Delivery");
 const DeliveryPartner = require("../models/DeliveryPartner");
 const Store = require("../models/Store");
+const User = require("../models/User");
+const Role = require("../models/Role");
 const {
     RADIUS_KM,
     getStorePoint,
@@ -196,7 +198,99 @@ const listDeliveries = async (req, res) => {
         return res.status(500).json({ message: "Could not load deliveries" });
     }
 };
+// users who have a delivery partner role
+const findDeliveryRoleUsers = async () => {
+    const roles = await Role.find({ name: /delivery/i }).select("_id");
+    const roleIds = roles.map((r) => r._id);
 
+    const rolePath = User.schema.path("role");
+    const isReference = rolePath && /objectid/i.test(rolePath.instance);
+
+    const filter = isReference ? { role: { $in: roleIds } } : { role: /delivery/i };
+
+    return User.find(filter).select("name email mobile phone").lean();
+};
+
+// ---------- GET /delivery/partner-users ----------
+// users with the delivery role, and whether they already have a partner profile
+const partnerUsers = async (req, res) => {
+    try {
+        const users = await findDeliveryRoleUsers();
+
+        const profiles = await DeliveryPartner.find({
+            user: { $in: users.map((u) => u._id) }
+        }).lean();
+
+        const byUser = new Map(profiles.map((p) => [String(p.user), p]));
+
+        return res.status(200).json({
+            users: users.map((u) => {
+                const p = byUser.get(String(u._id));
+                return {
+                    userId: u._id,
+                    name: u.name || "",
+                    email: u.email || "",
+                    phone: u.mobile || u.phone || "",
+                    hasProfile: Boolean(p),
+                    isOnline: p ? p.isOnline : false,
+                    isAvailable: p ? p.isAvailable : false,
+                    status: p ? p.status : null,
+                    vehicle: p ? `${p.vehicleType} ${p.vehicleNumber}` : ""
+                };
+            })
+        });
+    }
+    catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Could not load delivery users" });
+    }
+};
+
+// ---------- POST /delivery/partners ----------
+// body: { userId, vehicleType, vehicleNumber, drivingLicenseNumber }
+const createPartner = async (req, res) => {
+    try {
+        const { userId, vehicleType, vehicleNumber, drivingLicenseNumber } = req.body;
+
+        if (!userId || !vehicleType || !vehicleNumber || !drivingLicenseNumber) {
+            return res.status(400).json({
+                message: "User, vehicle type, vehicle number and licence number are required"
+            });
+        }
+
+        // the user must really have the delivery role
+        const users = await findDeliveryRoleUsers();
+
+        if (!users.some((u) => String(u._id) === String(userId))) {
+            return res.status(400).json({ message: "This user does not have the delivery partner role" });
+        }
+
+        if (await DeliveryPartner.findOne({ user: userId })) {
+            return res.status(400).json({ message: "This user is already a delivery partner" });
+        }
+
+        const partner = await DeliveryPartner.create({
+            user: userId,
+            vehicleType,
+            vehicleNumber,
+            drivingLicenseNumber,
+            isOnline: false,        // the partner goes online from his own app
+            isAvailable: true,
+            status: "ACTIVE"
+        });
+
+        return res.status(201).json({ message: "Delivery partner created", partner });
+    }
+    catch (err) {
+        console.log(err);
+
+        if (err.name === "CastError") {
+            return res.status(400).json({ message: "User id is not valid" });
+        }
+
+        return res.status(500).json({ message: "Could not create the partner" });
+    }
+};
 module.exports = {
     nearbyPartners,
     assignManually,
