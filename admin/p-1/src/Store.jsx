@@ -34,8 +34,9 @@ const emptyForm = {
     longitude: ""
 };
 
-// ---------- latitude / longitude of the store ----------
-// (kept OUTSIDE the Store component, so the inputs do not lose focus while typing)
+// latitude / longitude inputs + a button that fills them from this device's location.
+// It lives OUTSIDE the Store component on purpose: if it was inside, the inputs would
+// lose focus after every letter you type.
 function CoordinateFields({ form, setForm }) {
     const useMyLocation = () => {
         if (!navigator.geolocation) {
@@ -48,7 +49,7 @@ function CoordinateFields({ form, setForm }) {
                 setForm({
                     ...form,
                     latitude: pos.coords.latitude.toFixed(6),
-                    longitude: pos.coords.longitude.toFixed(6)
+                    longitude: pos.coords.longitude.toFixed(6),
                 }),
             () => alert("Could not get your location. Allow location access and try again.")
         );
@@ -56,26 +57,22 @@ function CoordinateFields({ form, setForm }) {
 
     return (
         <div style={{ display: "grid", gap: 8 }}>
-            <label>Store coordinates (for delivery radius)</label>
+            <label>Store location on map (used for the delivery radius)</label>
             <div style={{ display: "flex", gap: 8 }}>
                 <input
                     type="text"
-                    inputMode="decimal"
                     placeholder="Latitude (e.g. 19.166300)"
                     value={form.latitude ?? ""}
                     onChange={(e) => setForm({ ...form, latitude: e.target.value })}
                 />
                 <input
                     type="text"
-                    inputMode="decimal"
                     placeholder="Longitude (e.g. 72.852600)"
                     value={form.longitude ?? ""}
                     onChange={(e) => setForm({ ...form, longitude: e.target.value })}
                 />
             </div>
-            <button type="button" className="btn-secondary" onClick={useMyLocation}>
-                Use my current location
-            </button>
+            <button type="button" onClick={useMyLocation}>Use my current location</button>
             <small style={{ color: "#666" }}>
                 Or open Google Maps, right click the store, and click the numbers to copy them.
             </small>
@@ -261,20 +258,9 @@ const Store = () => {
         let token = localStorage.getItem("token");
         e.preventDefault();
 
-        // latitude and longitude: both or none
-        const lat = String(formData.latitude ?? "").trim();
-        const lng = String(formData.longitude ?? "").trim();
-
-        if ((lat && !lng) || (!lat && lng)) {
-            showError({ response: { data: { message: "Enter both latitude and longitude" } } });
-            return;
-        }
-
         // serviceRadius must go to the backend as a number
         let payload = {
             ...formData,
-            latitude: lat,
-            longitude: lng,
             serviceRadius: formData.serviceRadius === "" ? undefined : Number(formData.serviceRadius)
         };
 
@@ -636,7 +622,7 @@ const Store = () => {
                             <div className="detail-row">
                                 <span>Coordinates</span>
                                 <strong>
-                                    {viewStore.coordinates?.lat != null && viewStore.coordinates?.lng != null
+                                    {viewStore.coordinates?.lat != null
                                         ? `${viewStore.coordinates.lat}, ${viewStore.coordinates.lng}`
                                         : "Not set"}
                                 </strong>

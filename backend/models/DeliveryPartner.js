@@ -43,7 +43,11 @@ const deliveryPartnerSchema = new mongoose.Schema({
     totalEarnings: {
         type: Number,
         default: 0
-    }
+    },
+    lastLocationAt: {
+        type: Date,
+        default: null
+    },
 }, {
     timestamps: true
 });

@@ -22,6 +22,7 @@ const Role = require("../models/Role");        // <-- change the path if your ro
 
 const {
     RADIUS_KM,
+    OPEN_STATUSES,
     getStorePoint,
     getPoint,
     distanceKm,
@@ -246,6 +247,7 @@ const findDeliveryRoleUsers = async () => {
 
 // ---------- GET /delivery/partner-users ----------
 // users with the delivery role, and whether they already have a partner profile
+// ---------- GET /delivery/partner-users ----------
 const partnerUsers = async (req, res) => {
     try {
         const users = await findDeliveryRoleUsers();
@@ -256,9 +258,33 @@ const partnerUsers = async (req, res) => {
 
         const byUser = new Map(profiles.map((p) => [String(p.user), p]));
 
+        // how many open deliveries each partner has
+        const busy = await Delivery.aggregate([
+            {
+                $match: {
+                    deliveryPartner: { $in: profiles.map((p) => p._id) },
+                    deliveryStatus: { $in: OPEN_STATUSES }
+                }
+            },
+            { $group: { _id: "$deliveryPartner", count: { $sum: 1 } } }
+        ]);
+        const load = new Map(busy.map((b) => [String(b._id), b.count]));
+
+        // the store the distance is measured from
+        const store = await Store.findOne().sort({ createdAt: 1 });
+        const storePoint = getStorePoint(store);
+        const radius = getRadius(store);
+
         return res.status(200).json({
+            store: {
+                hasCoordinates: Boolean(storePoint),
+                radiusKm: radius
+            },
             users: users.map((u) => {
                 const p = byUser.get(String(u._id));
+                const point = p ? getPoint(p.currentLocation) : null;
+                const km = storePoint && point ? distanceKm(storePoint, point) : null;
+
                 return {
                     userId: u._id,
                     partnerId: p ? p._id : null,
@@ -269,7 +295,13 @@ const partnerUsers = async (req, res) => {
                     isOnline: p ? p.isOnline : false,
                     isAvailable: p ? p.isAvailable : false,
                     status: p ? p.status : null,
-                    vehicle: p ? `${p.vehicleType} ${p.vehicleNumber}` : ""
+                    vehicle: p ? `${p.vehicleType} ${p.vehicleNumber}` : "",
+                    location: point,
+                    lastLocationAt: p ? p.lastLocationAt : null,
+                    distanceKm: round(km),
+                    withinRadius: km !== null && km <= radius,
+                    openDeliveries: p ? load.get(String(p._id)) || 0 : 0,
+                    totalDeliveries: p ? p.totalDeliveries : 0
                 };
             })
         });
@@ -279,7 +311,6 @@ const partnerUsers = async (req, res) => {
         return res.status(500).json({ message: "Could not load delivery users" });
     }
 };
-
 // ---------- POST /delivery/partners ----------
 // body: { userId, vehicleType, vehicleNumber, drivingLicenseNumber }
 const createPartner = async (req, res) => {
