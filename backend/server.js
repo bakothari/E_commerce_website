@@ -24,7 +24,8 @@ const deliveryRoutes = require("./routes/deliveryRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const app = express();
 const PORT = process.env.PORT || 8080;
-
+const { razorpayWebhook } = require("./controllers/paymentController");
+app.post("/payment/webhook", express.raw({ type: "application/json" }), razorpayWebhook);
 app.use(express.json());
 
 const allowedOrigins = [
@@ -75,6 +76,7 @@ app.use("/user", require("./routes/profileRoutes"));
 app.use("/address", addressRoutes);
 app.use("/order", orderRoutes);
 app.use("/payment",paymentRoutes)
+app.use("/delivery", deliveryRoutes);
 db()
     .then(() => {
         app.listen(PORT, () => {
