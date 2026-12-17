@@ -37,11 +37,22 @@ export default function AdminPartners() {
             setError(errorText(err));
         }
     };
-    router.post("/me/status", auth, setMyStatus);
-    router.post("/me/location", auth, setMyLocation);
 
-    // admin
-    router.post("/partners/:id/status", auth, authorize("delivery.assign"), setPartnerStatusByAdmin);
+    const toggleOnline = async (u) => {
+        try {
+            setError("");
+            await api.post(
+                `/delivery/partners/${u.partnerId}/status`,
+                { isOnline: !u.isOnline },
+                authHeaders()
+            );
+            setMessage(`${u.name || "Partner"} is now ${u.isOnline ? "offline" : "online"}`);
+            load();
+        } catch (err) {
+            setError(errorText(err));
+        }
+    };
+
     return (
         <div style={{ padding: 20 }}>
             {error && <p style={{ color: "#b3261e" }}>{error}</p>}
@@ -63,9 +74,14 @@ export default function AdminPartners() {
                             <td>{u.phone}</td>
                             <td>{u.hasProfile ? u.vehicle : "No partner profile"}</td>
                             <td>{u.hasProfile ? (u.isOnline ? "Online" : "Offline") : "-"}</td>
-                            <td>
+                            <td style={{ display: "flex", gap: 6, padding: "6px 0" }}>
                                 {!u.hasProfile && (
                                     <button onClick={() => setAdding(u)}>Make delivery partner</button>
+                                )}
+                                {u.hasProfile && (
+                                    <button onClick={() => toggleOnline(u)}>
+                                        {u.isOnline ? "Set offline" : "Set online"}
+                                    </button>
                                 )}
                             </td>
                         </tr>
