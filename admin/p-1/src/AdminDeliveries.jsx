@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "./api/axios";
-
+import "./User.css"
 const authHeaders = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
 });
@@ -37,7 +37,11 @@ export default function AdminPartners() {
             setError(errorText(err));
         }
     };
+    router.post("/me/status", auth, setMyStatus);
+    router.post("/me/location", auth, setMyLocation);
 
+    // admin
+    router.post("/partners/:id/status", auth, authorize("delivery.assign"), setPartnerStatusByAdmin);
     return (
         <div style={{ padding: 20 }}>
             {error && <p style={{ color: "#b3261e" }}>{error}</p>}
