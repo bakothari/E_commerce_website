@@ -22,6 +22,8 @@ const {
     listDeliveries,
     partnerUsers,
     createPartner,
+    updatePartner,
+    deletePartner,
     setMyStatus,
     setMyLocation,
     setPartnerStatusByAdmin
@@ -42,10 +44,12 @@ router.post("/:id/auto-assign", auth, authorize("delivery.assign"), autoAssign);
 // ---------- admin: partners ----------
 router.get("/partner-users", auth, authorize("delivery.assign"), partnerUsers);
 router.post("/partners", auth, authorize("delivery.assign"), createPartner);
-router.post("/partners/:id/status", auth, authorize("delivery.assign"), setPartnerStatusByAdmin);   // was missing
+router.put("/partners/:id", auth, authorize("delivery.assign"), updatePartner);
+router.delete("/partners/:id", auth, authorize("delivery.assign"), deletePartner);
+router.post("/partners/:id/status", auth, authorize("delivery.assign"), setPartnerStatusByAdmin);
 
 // ---------- the delivery partner himself ----------
-router.post("/me/status", auth, setMyStatus);        // was missing
-router.post("/me/location", auth, setMyLocation);    // was missing
+router.post("/me/status", auth, setMyStatus);
+router.post("/me/location", auth, setMyLocation);
 
 module.exports = router;

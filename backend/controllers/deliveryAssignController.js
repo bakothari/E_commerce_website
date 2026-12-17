@@ -1,17 +1,19 @@
 // controllers/deliveryAssignController.js
 //
 // ADMIN / STORE STAFF
-//   listDeliveries            GET  /delivery/admin/list?status=PENDING
-//   nearbyPartners            GET  /delivery/:id/nearby-partners
-//   assignManually            POST /delivery/assign
-//   autoAssign                POST /delivery/:id/auto-assign
-//   partnerUsers              GET  /delivery/partner-users
-//   createPartner             POST /delivery/partners
-//   setPartnerStatusByAdmin   POST /delivery/partners/:id/status
+//   listDeliveries            GET    /delivery/admin/list?status=PENDING
+//   nearbyPartners            GET    /delivery/:id/nearby-partners
+//   assignManually            POST   /delivery/assign
+//   autoAssign                POST   /delivery/:id/auto-assign
+//   partnerUsers              GET    /delivery/partner-users
+//   createPartner             POST   /delivery/partners
+//   updatePartner             PUT    /delivery/partners/:id
+//   deletePartner             DELETE /delivery/partners/:id
+//   setPartnerStatusByAdmin   POST   /delivery/partners/:id/status
 //
 // THE DELIVERY PARTNER HIMSELF
-//   setMyStatus               POST /delivery/me/status
-//   setMyLocation             POST /delivery/me/location
+//   setMyStatus               POST   /delivery/me/status
+//   setMyLocation             POST   /delivery/me/location
 
 const Delivery = require("../models/Delivery");
 const DeliveryPartner = require("../models/DeliveryPartner");
@@ -31,10 +33,12 @@ const {
     assignPendingDeliveries
 } = require("../utills/Delivery");
 
-const round = (n) => (n === null ? null : Math.round(n * 100) / 100);
+const round = (n) => (n === null || n === undefined ? null : Math.round(n * 100) / 100);
 
 // each store has its own serviceRadius (km); the .env value is the fallback
 const getRadius = (store) => Number(store?.serviceRadius) || RADIUS_KM;
+
+const PARTNER_STATUSES = ["ACTIVE", "INACTIVE", "SUSPENDED"];
 
 
 // =====================================================================
@@ -229,7 +233,7 @@ const autoAssign = async (req, res) => {
 
 
 // =====================================================================
-//  ADMIN: delivery partners
+//  ADMIN: delivery partners (list, add, edit, delete)
 // =====================================================================
 
 // users who have a delivery partner role (works whether user.role is a reference or text)
@@ -246,8 +250,8 @@ const findDeliveryRoleUsers = async () => {
 };
 
 // ---------- GET /delivery/partner-users ----------
-// users with the delivery role, and whether they already have a partner profile
-// ---------- GET /delivery/partner-users ----------
+// every user with the delivery role, with the partner profile, status, location and,
+// for EVERY store, the distance and whether he is inside THAT store's own radius
 const partnerUsers = async (req, res) => {
     try {
         const users = await findDeliveryRoleUsers();
@@ -258,7 +262,7 @@ const partnerUsers = async (req, res) => {
 
         const byUser = new Map(profiles.map((p) => [String(p.user), p]));
 
-        // how many open deliveries each partner has
+        // open deliveries per partner
         const busy = await Delivery.aggregate([
             {
                 $match: {
@@ -270,20 +274,36 @@ const partnerUsers = async (req, res) => {
         ]);
         const load = new Map(busy.map((b) => [String(b._id), b.count]));
 
-        // the store the distance is measured from
-        const store = await Store.findOne().sort({ createdAt: 1 });
-        const storePoint = getStorePoint(store);
-        const radius = getRadius(store);
+        // all stores, each with its own point and radius
+        const stores = (await Store.find().sort({ createdAt: 1 }).lean()).map((s) => ({
+            id: s._id,
+            name: s.name,
+            point: getStorePoint(s),
+            radius: getRadius(s)
+        }));
 
         return res.status(200).json({
-            store: {
-                hasCoordinates: Boolean(storePoint),
-                radiusKm: radius
-            },
+            stores: stores.map((s) => ({
+                _id: s.id,
+                name: s.name,
+                radiusKm: s.radius,
+                hasCoordinates: Boolean(s.point)
+            })),
             users: users.map((u) => {
                 const p = byUser.get(String(u._id));
                 const point = p ? getPoint(p.currentLocation) : null;
-                const km = storePoint && point ? distanceKm(storePoint, point) : null;
+
+                const storeDistances = stores.map((s) => {
+                    const km = s.point && point ? distanceKm(s.point, point) : null;
+
+                    return {
+                        storeId: s.id,
+                        name: s.name,
+                        radiusKm: s.radius,
+                        distanceKm: round(km),
+                        withinRadius: km !== null && km <= s.radius
+                    };
+                });
 
                 return {
                     userId: u._id,
@@ -295,11 +315,13 @@ const partnerUsers = async (req, res) => {
                     isOnline: p ? p.isOnline : false,
                     isAvailable: p ? p.isAvailable : false,
                     status: p ? p.status : null,
+                    vehicleType: p ? p.vehicleType : "",
+                    vehicleNumber: p ? p.vehicleNumber : "",
+                    drivingLicenseNumber: p ? p.drivingLicenseNumber : "",
                     vehicle: p ? `${p.vehicleType} ${p.vehicleNumber}` : "",
                     location: point,
-                    lastLocationAt: p ? p.lastLocationAt : null,
-                    distanceKm: round(km),
-                    withinRadius: km !== null && km <= radius,
+                    lastLocationAt: p ? p.lastLocationAt || null : null,
+                    stores: storeDistances,
                     openDeliveries: p ? load.get(String(p._id)) || 0 : 0,
                     totalDeliveries: p ? p.totalDeliveries : 0
                 };
@@ -311,6 +333,7 @@ const partnerUsers = async (req, res) => {
         return res.status(500).json({ message: "Could not load delivery users" });
     }
 };
+
 // ---------- POST /delivery/partners ----------
 // body: { userId, vehicleType, vehicleNumber, drivingLicenseNumber }
 const createPartner = async (req, res) => {
@@ -336,9 +359,9 @@ const createPartner = async (req, res) => {
 
         const partner = await DeliveryPartner.create({
             user: userId,
-            vehicleType,
-            vehicleNumber,
-            drivingLicenseNumber,
+            vehicleType: String(vehicleType).trim(),
+            vehicleNumber: String(vehicleNumber).trim(),
+            drivingLicenseNumber: String(drivingLicenseNumber).trim(),
             isOnline: false,        // the partner goes online from his own app
             isAvailable: true,
             status: "ACTIVE"
@@ -354,6 +377,112 @@ const createPartner = async (req, res) => {
         }
 
         return res.status(500).json({ message: "Could not create the partner" });
+    }
+};
+
+// ---------- PUT /delivery/partners/:id ----------
+// body: { vehicleType, vehicleNumber, drivingLicenseNumber, status }  (send only what changes)
+const updatePartner = async (req, res) => {
+    try {
+        const partner = await DeliveryPartner.findById(req.params.id);
+
+        if (!partner) {
+            return res.status(404).json({ message: "Delivery partner not found" });
+        }
+
+        const { vehicleType, vehicleNumber, drivingLicenseNumber, status } = req.body;
+
+        if (vehicleType !== undefined) {
+            if (!String(vehicleType).trim()) {
+                return res.status(400).json({ message: "Vehicle type can not be empty" });
+            }
+            partner.vehicleType = String(vehicleType).trim();
+        }
+
+        if (vehicleNumber !== undefined) {
+            if (!String(vehicleNumber).trim()) {
+                return res.status(400).json({ message: "Vehicle number can not be empty" });
+            }
+            partner.vehicleNumber = String(vehicleNumber).trim();
+        }
+
+        if (drivingLicenseNumber !== undefined) {
+            if (!String(drivingLicenseNumber).trim()) {
+                return res.status(400).json({ message: "Licence number can not be empty" });
+            }
+            partner.drivingLicenseNumber = String(drivingLicenseNumber).trim();
+        }
+
+        if (status !== undefined) {
+            if (!PARTNER_STATUSES.includes(status)) {
+                return res.status(400).json({ message: "Status must be ACTIVE, INACTIVE or SUSPENDED" });
+            }
+
+            if (status !== "ACTIVE") {
+                const open = await Delivery.countDocuments({
+                    deliveryPartner: partner._id,
+                    deliveryStatus: { $in: OPEN_STATUSES }
+                });
+
+                if (open > 0) {
+                    return res.status(400).json({
+                        message: `This partner still has ${open} open delivery. Assign it to someone else first.`
+                    });
+                }
+
+                partner.isOnline = false;        // a partner who is not active can not be online
+            }
+
+            partner.status = status;
+        }
+
+        await partner.save();
+
+        return res.status(200).json({ message: "Partner updated", partner });
+    }
+    catch (err) {
+        console.log(err);
+
+        if (err.name === "CastError") {
+            return res.status(400).json({ message: "Partner id is not valid" });
+        }
+
+        return res.status(500).json({ message: "Could not update the partner" });
+    }
+};
+
+// ---------- DELETE /delivery/partners/:id ----------
+// Removes the partner PROFILE only. The user and the role stay.
+// A partner who has any delivery history is not deleted: set him INACTIVE instead,
+// so old orders still show who delivered them.
+const deletePartner = async (req, res) => {
+    try {
+        const partner = await DeliveryPartner.findById(req.params.id);
+
+        if (!partner) {
+            return res.status(404).json({ message: "Delivery partner not found" });
+        }
+
+        const deliveries = await Delivery.countDocuments({ deliveryPartner: partner._id });
+
+        if (deliveries > 0) {
+            return res.status(400).json({
+                message: "This partner has delivery history, so he can not be deleted. Set his status to INACTIVE instead."
+            });
+        }
+
+        await DeliveryPartner.findByIdAndDelete(partner._id);
+
+        return res.status(200).json({ message: "Delivery partner deleted" });
+    }
+    catch (err) {
+        console.log(err);
+
+        if (err.name === "CastError") {
+            return res.status(400).json({ message: "Partner id is not valid" });
+        }
+
+        return res.status(500).json({ message: "Could not delete the partner" });
     }
 };
 
@@ -384,6 +513,10 @@ const setMyStatus = async (req, res) => {
             return res.status(404).json({ message: "You do not have a delivery partner profile" });
         }
 
+        if (partner.status !== "ACTIVE") {
+            return res.status(403).json({ message: "Your delivery account is not active" });
+        }
+
         const { isOnline, lat, lng } = req.body;
 
         if (typeof isOnline !== "boolean") {
@@ -398,6 +531,7 @@ const setMyStatus = async (req, res) => {
             }
 
             partner.currentLocation = point;
+            partner.lastLocationAt = new Date();
         }
 
         if (isOnline && !getPoint(partner.currentLocation)) {
@@ -427,7 +561,7 @@ const setMyLocation = async (req, res) => {
 
         const partner = await DeliveryPartner.findOneAndUpdate(
             { user: req.user.id },
-            { $set: { currentLocation: point } },
+            { $set: { currentLocation: point, lastLocationAt: new Date() } },
             { new: true }
         );
 
@@ -445,7 +579,7 @@ const setMyLocation = async (req, res) => {
 
 // ---------- POST /delivery/partners/:id/status  (ADMIN, for testing and support) ----------
 // body: { isOnline: true }
-// If the partner has no location yet, the store's location is used so he can be assigned.
+// If the partner has no location yet, the first store's location is used so he can be assigned.
 const setPartnerStatusByAdmin = async (req, res) => {
     try {
         const partner = await DeliveryPartner.findById(req.params.id);
@@ -455,6 +589,10 @@ const setPartnerStatusByAdmin = async (req, res) => {
         }
 
         const { isOnline, isAvailable } = req.body;
+
+        if (isOnline === true && partner.status !== "ACTIVE") {
+            return res.status(400).json({ message: "Only an ACTIVE partner can go online" });
+        }
 
         if (typeof isOnline === "boolean") partner.isOnline = isOnline;
         if (typeof isAvailable === "boolean") partner.isAvailable = isAvailable;
@@ -470,6 +608,7 @@ const setPartnerStatusByAdmin = async (req, res) => {
             }
 
             partner.currentLocation = storePoint;
+            partner.lastLocationAt = new Date();
         }
 
         await partner.save();
@@ -496,6 +635,8 @@ module.exports = {
     autoAssign,
     partnerUsers,
     createPartner,
+    updatePartner,
+    deletePartner,
     setMyStatus,
     setMyLocation,
     setPartnerStatusByAdmin

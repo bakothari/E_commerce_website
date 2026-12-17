@@ -25,25 +25,34 @@ const agoText = (date) => {
 const badge = (text, bg, color) => (
     <span style={{
         background: bg, color, padding: "3px 10px", borderRadius: 20,
-        fontSize: 12, fontWeight: 600, whiteSpace: "nowrap"
+        fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", display: "inline-block"
     }}>
         {text}
     </span>
 );
 
+const emptyForm = {
+    vehicleType: "bike",
+    vehicleNumber: "",
+    drivingLicenseNumber: "",
+    status: "ACTIVE"
+};
+
 export default function AdminPartners() {
     const [users, setUsers] = useState([]);
-    const [store, setStore] = useState(null);
+    const [stores, setStores] = useState([]);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
-    const [adding, setAdding] = useState(null);
-    const [form, setForm] = useState({ vehicleType: "bike", vehicleNumber: "", drivingLicenseNumber: "" });
+
+    // panel: null | { mode: "create", user } | { mode: "edit", user }
+    const [panel, setPanel] = useState(null);
+    const [form, setForm] = useState(emptyForm);
 
     const load = async () => {
         try {
             const res = await api.get("/delivery/partner-users", authHeaders());
             setUsers(res.data.users);
-            setStore(res.data.store || null);
+            setStores(res.data.stores || []);
         } catch (err) {
             setError(errorText(err));
         }
@@ -56,13 +65,71 @@ export default function AdminPartners() {
         return () => clearInterval(timer);
     }, []);
 
+    const openCreate = (u) => {
+        setForm(emptyForm);
+        setPanel({ mode: "create", user: u });
+        setMessage("");
+        setError("");
+    };
+
+    const openEdit = (u) => {
+        setForm({
+            vehicleType: u.vehicleType || "bike",
+            vehicleNumber: u.vehicleNumber || "",
+            drivingLicenseNumber: u.drivingLicenseNumber || "",
+            status: u.status || "ACTIVE"
+        });
+        setPanel({ mode: "edit", user: u });
+        setMessage("");
+        setError("");
+    };
+
+    const closePanel = () => {
+        setPanel(null);
+        setForm(emptyForm);
+    };
+
     const save = async () => {
         try {
             setError("");
-            await api.post("/delivery/partners", { userId: adding.userId, ...form }, authHeaders());
-            setMessage(`${adding.name || "User"} is now a delivery partner`);
-            setAdding(null);
-            setForm({ vehicleType: "bike", vehicleNumber: "", drivingLicenseNumber: "" });
+
+            if (!form.vehicleNumber.trim() || !form.drivingLicenseNumber.trim()) {
+                setError("Vehicle number and licence number are required");
+                return;
+            }
+
+            if (panel.mode === "create") {
+                await api.post(
+                    "/delivery/partners",
+                    {
+                        userId: panel.user.userId,
+                        vehicleType: form.vehicleType,
+                        vehicleNumber: form.vehicleNumber,
+                        drivingLicenseNumber: form.drivingLicenseNumber
+                    },
+                    authHeaders()
+                );
+                setMessage(`${panel.user.name || "User"} is now a delivery partner`);
+            }
+            else {
+                await api.put(`/delivery/partners/${panel.user.partnerId}`, form, authHeaders());
+                setMessage("Partner updated");
+            }
+
+            closePanel();
+            load();
+        } catch (err) {
+            setError(errorText(err));
+        }
+    };
+
+    const remove = async (u) => {
+        if (!window.confirm(`Delete the delivery partner profile of ${u.name || u.email}?`)) return;
+
+        try {
+            setError("");
+            await api.delete(`/delivery/partners/${u.partnerId}`, authHeaders());
+            setMessage("Delivery partner deleted");
             load();
         } catch (err) {
             setError(errorText(err));
@@ -91,27 +158,38 @@ export default function AdminPartners() {
         <div style={{ padding: 20 }}>
 
             {/* summary */}
-            <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
                 <div style={{ border: "1px solid #e3e3e3", borderRadius: 10, padding: "10px 16px" }}>
                     Partners: <strong>{partnerCount}</strong>
                 </div>
                 <div style={{ border: "1px solid #e3e3e3", borderRadius: 10, padding: "10px 16px" }}>
                     Online now: <strong style={{ color: "#1b7a43" }}>{onlineCount}</strong>
                 </div>
-                <div style={{ border: "1px solid #e3e3e3", borderRadius: 10, padding: "10px 16px" }}>
-                    Store radius:{" "}
-                    <strong>{store?.radiusKm ? `${store.radiusKm} km` : "-"}</strong>
-                    {store && !store.hasCoordinates && (
-                        <span style={{ color: "#b3261e" }}> · store has no coordinates</span>
-                    )}
-                </div>
+            </div>
+
+            {/* every store with its OWN radius */}
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
+                <span style={{ color: "#666", fontSize: 14 }}>Store radius:</span>
+                {stores.length === 0 && <span style={{ color: "#999" }}>no stores</span>}
+                {stores.map((s) => (
+                    <span
+                        key={s._id}
+                        style={{
+                            border: "1px solid #e3e3e3", borderRadius: 20,
+                            padding: "4px 12px", fontSize: 13
+                        }}
+                    >
+                        {s.name} · <strong>{s.radiusKm} km</strong>
+                        {!s.hasCoordinates && <span style={{ color: "#b3261e" }}> · no coordinates</span>}
+                    </span>
+                ))}
             </div>
 
             {error && <p style={{ color: "#b3261e" }}>{error}</p>}
             {message && <p style={{ color: "#1b7a43" }}>{message}</p>}
 
             <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1000 }}>
                     <thead>
                         <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
                             <th>Name</th>
@@ -119,7 +197,7 @@ export default function AdminPartners() {
                             <th>Vehicle</th>
                             <th>Status</th>
                             <th>Location</th>
-                            <th>From store</th>
+                            <th>Stores in range</th>
                             <th>Open orders</th>
                             <th>Action</th>
                         </tr>
@@ -134,8 +212,8 @@ export default function AdminPartners() {
                             const loc = u.location;
 
                             return (
-                                <tr key={u.userId} style={{ borderBottom: "1px solid #eee" }}>
-                                    <td style={{ padding: "8px 0" }}>{u.name || u.email}</td>
+                                <tr key={u.userId} style={{ borderBottom: "1px solid #eee", verticalAlign: "top" }}>
+                                    <td style={{ padding: "8px 8px 8px 0" }}>{u.name || u.email}</td>
                                     <td>{u.phone || "-"}</td>
                                     <td>{u.hasProfile ? u.vehicle : "-"}</td>
 
@@ -146,7 +224,11 @@ export default function AdminPartners() {
                                             : u.status !== "ACTIVE"
                                                 ? badge(u.status, "#fde7e6", "#b3261e")
                                                 : u.isOnline
-                                                    ? badge(stale ? "Online (old location)" : "Online", stale ? "#fff3d6" : "#e3f4ea", stale ? "#9a6a00" : "#1b7a43")
+                                                    ? badge(
+                                                        stale ? "Online (old location)" : "Online",
+                                                        stale ? "#fff3d6" : "#e3f4ea",
+                                                        stale ? "#9a6a00" : "#1b7a43"
+                                                    )
                                                     : badge("Offline", "#eee", "#555")}
                                     </td>
 
@@ -169,30 +251,46 @@ export default function AdminPartners() {
                                         )}
                                     </td>
 
-                                    {/* distance + inside / outside radius */}
+                                    {/* distance to EACH store, against THAT store's own radius */}
                                     <td>
-                                        {u.hasProfile && u.distanceKm !== null ? (
-                                            <>
-                                                {u.distanceKm} km
-                                                <br />
-                                                {u.withinRadius
-                                                    ? badge("Inside radius", "#e3f4ea", "#1b7a43")
-                                                    : badge("Outside radius", "#fde7e6", "#b3261e")}
-                                            </>
+                                        {u.hasProfile && loc ? (
+                                            <div style={{ display: "grid", gap: 4 }}>
+                                                {u.stores.map((s) => (
+                                                    <div key={s.storeId} style={{ fontSize: 13 }}>
+                                                        {s.name}:{" "}
+                                                        {s.distanceKm === null
+                                                            ? "store has no coordinates"
+                                                            : (
+                                                                <>
+                                                                    {s.distanceKm} km{" "}
+                                                                    {s.withinRadius
+                                                                        ? badge(`inside ${s.radiusKm} km`, "#e3f4ea", "#1b7a43")
+                                                                        : badge(`outside ${s.radiusKm} km`, "#fde7e6", "#b3261e")}
+                                                                </>
+                                                            )}
+                                                    </div>
+                                                ))}
+                                            </div>
                                         ) : "-"}
                                     </td>
 
                                     <td>{u.hasProfile ? u.openDeliveries : "-"}</td>
 
                                     <td>
-                                        <div style={{ display: "flex", gap: 6 }}>
+                                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                                             {!u.hasProfile && (
-                                                <button onClick={() => setAdding(u)}>Make delivery partner</button>
+                                                <button onClick={() => openCreate(u)}>Make delivery partner</button>
                                             )}
                                             {u.hasProfile && (
-                                                <button onClick={() => toggleOnline(u)}>
-                                                    {u.isOnline ? "Set offline" : "Set online"}
-                                                </button>
+                                                <>
+                                                    <button onClick={() => toggleOnline(u)}>
+                                                        {u.isOnline ? "Set offline" : "Set online"}
+                                                    </button>
+                                                    <button onClick={() => openEdit(u)}>Edit</button>
+                                                    <button onClick={() => remove(u)} style={{ color: "#b3261e" }}>
+                                                        Delete
+                                                    </button>
+                                                </>
                                             )}
                                         </div>
                                     </td>
@@ -203,24 +301,55 @@ export default function AdminPartners() {
                 </table>
             </div>
 
-            {adding && (
+            {/* add / edit panel */}
+            {panel && (
                 <div style={{ marginTop: 24, border: "1px solid #ddd", borderRadius: 10, padding: 16, maxWidth: 420 }}>
-                    <h3>Partner details for {adding.name || adding.email}</h3>
+                    <h3>
+                        {panel.mode === "create" ? "Add partner details for " : "Edit "}
+                        {panel.user.name || panel.user.email}
+                    </h3>
+
                     <div style={{ display: "grid", gap: 8 }}>
+                        <label>Vehicle type</label>
                         <select value={form.vehicleType} onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}>
                             <option value="bike">Bike</option>
                             <option value="scooter">Scooter</option>
                             <option value="cycle">Cycle</option>
                             <option value="van">Van</option>
                         </select>
-                        <input placeholder="Vehicle number" value={form.vehicleNumber}
-                            onChange={(e) => setForm({ ...form, vehicleNumber: e.target.value })} />
-                        <input placeholder="Driving licence number" value={form.drivingLicenseNumber}
-                            onChange={(e) => setForm({ ...form, drivingLicenseNumber: e.target.value })} />
+
+                        <label>Vehicle number</label>
+                        <input
+                            placeholder="Vehicle number"
+                            value={form.vehicleNumber}
+                            onChange={(e) => setForm({ ...form, vehicleNumber: e.target.value })}
+                        />
+
+                        <label>Driving licence number</label>
+                        <input
+                            placeholder="Driving licence number"
+                            value={form.drivingLicenseNumber}
+                            onChange={(e) => setForm({ ...form, drivingLicenseNumber: e.target.value })}
+                        />
+
+                        {panel.mode === "edit" && (
+                            <>
+                                <label>Account status</label>
+                                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                                    <option value="ACTIVE">ACTIVE</option>
+                                    <option value="INACTIVE">INACTIVE</option>
+                                    <option value="SUSPENDED">SUSPENDED</option>
+                                </select>
+                                <small style={{ color: "#666" }}>
+                                    An INACTIVE or SUSPENDED partner is taken offline and gets no new orders.
+                                </small>
+                            </>
+                        )}
                     </div>
+
                     <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                        <button onClick={save}>Save</button>
-                        <button onClick={() => setAdding(null)}>Cancel</button>
+                        <button onClick={save}>{panel.mode === "create" ? "Save" : "Update"}</button>
+                        <button onClick={closePanel}>Cancel</button>
                     </div>
                 </div>
             )}
