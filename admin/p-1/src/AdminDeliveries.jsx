@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "./api/axios";
-import "./User.css"
+
 const authHeaders = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
 });
