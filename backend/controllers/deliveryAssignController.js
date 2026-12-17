@@ -168,9 +168,38 @@ const autoAssign = async (req, res) => {
         return res.status(500).json({ message: "Could not assign the partner" });
     }
 };
+// GET /delivery/admin/list?status=PENDING
+const listDeliveries = async (req, res) => {
+    try {
+        const filter = {};
+
+        if (req.query.status) {
+            filter.deliveryStatus = req.query.status;
+        }
+
+        const deliveries = await Delivery.find(filter)
+            .sort({ createdAt: -1 })
+            .limit(100)
+            .populate("order", "orderNumber bill paymentMethod paymentStatus")
+            .populate("store", "name")
+            .populate({
+                path: "deliveryPartner",
+                select: "vehicleType vehicleNumber user",
+                populate: { path: "user", select: "name mobile phone" }
+            })
+            .lean();
+
+        return res.status(200).json({ deliveries });
+    }
+    catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Could not load deliveries" });
+    }
+};
 
 module.exports = {
     nearbyPartners,
     assignManually,
-    autoAssign
+    autoAssign,
+    listDeliveries
 };

@@ -13,7 +13,7 @@ const {
     assignDelivery
 } = require("../controllers/deliveryController");
 
-const { nearbyPartners, assignManually, autoAssign } = require("../controllers/deliveryAssignController");
+const { nearbyPartners, assignManually, autoAssign ,listDeliveries} = require("../controllers/deliveryAssignController");
 router.get("/getall", auth, authorize("delivery.read"), getAllDeliveries);
 
 router.get("/suggest/:id", auth, authorize("delivery.assign"), getSuggestions);
@@ -22,5 +22,5 @@ router.put("/assign/:id", auth, authorize("delivery.assign"), assignDelivery);
 router.get("/:id/nearby-partners", auth, authorize("delivery.assign"), nearbyPartners);
 router.post("/assign", auth, authorize("delivery.assign"), assignManually);
 router.post("/:id/auto-assign", auth, authorize("delivery.assign"), autoAssign);
-
+router.get("/admin/list", auth, authorize("delivery.assign"), listDeliveries);
 module.exports = router;
