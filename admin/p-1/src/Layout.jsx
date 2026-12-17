@@ -21,7 +21,8 @@ import {
   Megaphone,
   KeyRound,
   Sprout,
-  Mail
+  Mail,
+  Truck
 } from "lucide-react";
 
 const links = [
@@ -38,6 +39,7 @@ const links = [
   {to:"/banners",label:"Banners",icon:Megaphone},
   { to: "/roles", label: "Roles", icon: KeyRound },
   { to: "/email-templates", label: "Email Templates", icon: Mail },
+  { to: "/adminDeliveries", label: "Deliveries", icon: Truck },
 ];
 
 // ---------- who is logged in ----------
@@ -195,7 +197,7 @@ const Layout = () => {
           </button>
 
           <div className="logo">
-           <Link href="/dashboard">
+           <Link to="/dashboard">
                      <Sprout size={24} />
                      YourApp
              </Link>
