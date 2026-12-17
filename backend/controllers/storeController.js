@@ -7,7 +7,11 @@ const managerFields = "name email";
 const createStore = async (req, res) => {
     try {
         let { name, code, manager, phone, address, location, serviceRadius } = req.body;
+        const { coordinates, error: coordError } = readCoordinates(req.body);
 
+        if (coordError) {
+            return res.status(400).json({ message: coordError });
+        }
         if (!name || !code) {
             return res.status(400).json({
                 message: "Name and code are required"
@@ -40,7 +44,8 @@ const createStore = async (req, res) => {
             phone,
             address,
             location,
-            serviceRadius
+            serviceRadius,
+            coordinates,
         });
 
         store = await store.populate("manager", managerFields);
@@ -109,6 +114,13 @@ const updateStore = async (req, res) => {
 
         let { name, code, manager, phone, address, location, serviceRadius } = req.body;
 
+        // check the coordinates first
+        const { coordinates, error: coordError } = readCoordinates(req.body);
+
+        if (coordError) {
+            return res.status(400).json({ message: coordError });
+        }
+
         // code must stay unique (ignore this same store)
         if (code) {
             let duplicate = await Store.findOne({ code, _id: { $ne: req.params.id } });
@@ -128,6 +140,11 @@ const updateStore = async (req, res) => {
             location,
             serviceRadius
         };
+
+        // only change the coordinates when the form sent them
+        if (coordinates) {
+            updateData.coordinates = coordinates;
+        }
 
         // empty string = remove manager, id = change manager
         if (manager) {
@@ -254,7 +271,27 @@ const storeStatus = async (req, res) => {
         });
     }
 };
+// reads latitude / longitude from the form and checks them
+// returns { coordinates } or { error }
+const readCoordinates = (body) => {
+    const hasLat = body.latitude !== undefined && body.latitude !== "";
+    const hasLng = body.longitude !== undefined && body.longitude !== "";
 
+    if (!hasLat && !hasLng) return { coordinates: undefined };   // not sent, leave as it is
+
+    const lat = Number(body.latitude);
+    const lng = Number(body.longitude);
+
+    if (!hasLat || !hasLng || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return { error: "Latitude and longitude must both be numbers" };
+    }
+
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        return { error: "Latitude must be -90 to 90 and longitude -180 to 180" };
+    }
+
+    return { coordinates: { lat, lng } };
+};
 module.exports = {
     createStore,
     getallStore,
