@@ -27,8 +27,13 @@ const storeSchema = new mongoose.Schema(
         status: {
             type: String,
             default: "active"
-        }
+        },
+        coordinates: {
+            lat: { type: Number, default: null },
+            lng: { type: Number, default: null }
+        },
     },
+    
     {
         timestamps: true
     }

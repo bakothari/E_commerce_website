@@ -8,7 +8,7 @@ const Address = require("../models/Address");
 const Order = require("../models/Order");
 const ProductVariant = require("../models/ProductVariant");
 const { calculateBill, round } = require("../utills/bill");
-
+const { createDeliveryForOrder } = require("../utills/Delivery");
 // ---------------------------------------------------------------------------
 // If your Product fields have other names, change these 4 lines only.
 const getName = (p) => p.name;
@@ -262,7 +262,16 @@ const placeOrder = async (req, res) => {
         });
 
         // lower the stock (only for products that have a numeric stock field)
-        
+        // COD has no payment step, so the delivery is created right now.
+        // Online orders get theirs in paymentController after the payment is confirmed.
+        if (paymentMethod === "cod") {
+            try {
+                await createDeliveryForOrder(order);
+            }
+            catch (err) {
+                console.log("Delivery was not created:", err.message);
+            }
+        }
 
         return res.status(201).json({
             message: "Order placed successfully",

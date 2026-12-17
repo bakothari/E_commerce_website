@@ -44,7 +44,7 @@ const deliverySchema = new mongoose.Schema({
         city: String,
         state: String,
         pincode: String,
-        type: String
+        type: { type: String }      // <-- was: type: String
     },
     customerLocation: {
         type: mongoose.Schema.Types.Mixed,

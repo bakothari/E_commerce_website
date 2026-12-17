@@ -15,7 +15,8 @@ const DeliveryPartner = require("../models/DeliveryPartner");
 const Store = require("../models/Store");
 
 const RADIUS_KM = Number(process.env.DELIVERY_RADIUS_KM) || 5;
-
+// each store has its own serviceRadius (km); the .env value is the fallback
+const getRadiusKm = (store) => Number(store?.serviceRadius) || RADIUS_KM;
 // deliveries that still keep a partner busy
 const OPEN_STATUSES = ["ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"];
 
@@ -132,9 +133,9 @@ const pickPartner = async (store) => {
     let candidates = await getCandidates(store);
 
     if (storePoint) {
-        // inside the radius only. A partner with no location is not used.
+        const radius = getRadiusKm(store);
         candidates = candidates.filter(
-            (c) => c.distanceKm !== null && c.distanceKm <= RADIUS_KM
+            (c) => c.distanceKm !== null && c.distanceKm <= radius
         );
     }
     else {
