@@ -49,7 +49,7 @@ const App = () => {
                         <Route path="/email-templates" element={<EmailTemplates />} />
                         <Route path ="/profile" element ={<Profile/>}/>
 
-                        <Route path="/adminDeliveries" element={<AdminDeliveries />} />
+                        <Route path="adminDeliveries" element={<AdminDeliveries />} />
                     </Route>
                 </Route>
 
