@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Heart, Minus, Plus, ShoppingCart, Star, Zap } from "lucide-react";
@@ -16,6 +17,8 @@ function readList(key: string): any[] {
 }
 
 export default function ProductCard({ product }: { product: any }) {
+    const router = useRouter();
+
     const [quantity, setQuantity] = useState(1);
     const [wishlisted, setWishlisted] = useState(false);
 
@@ -112,6 +115,43 @@ export default function ProductCard({ product }: { product: any }) {
         localStorage.setItem("cart", JSON.stringify(cart));
         window.dispatchEvent(new Event("cart-change"));
         setQuantity(1);
+    }
+
+    // Buy now: skip the cart and go straight to the checkout page with ONLY this product.
+    // The checkout page reads "checkout" from sessionStorage and shows the bill.
+    function buyNow() {
+        if (!requireLogin("Please log in to buy this product")) return;
+
+        if (!variant) {
+            toast.error("This product has no available option");
+            return;
+        }
+
+        if (!inStock) {
+            toast.error("Sorry, this product is out of stock");
+            return;
+        }
+
+        if (quantity > stock) {
+            toast.warn(`Only ${stock} available`);
+            return;
+        }
+
+        sessionStorage.setItem(
+            "checkout",
+            JSON.stringify({
+                source: "buynow",
+                items: [
+                    {
+                        product: product._id,
+                        variantId: variant._id,
+                        quantity,
+                    },
+                ],
+            })
+        );
+
+        router.push("/checkout");
     }
 
     // Add to / remove from Wishlist
@@ -303,13 +343,14 @@ export default function ProductCard({ product }: { product: any }) {
                         {inStock ? "Add" : "Sold out"}
                     </button>
 
-                    <Link
-                        href={`/products/${product.slug}`}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-green-600 px-3 py-2.5 text-sm font-semibold text-green-700 transition hover:bg-green-50 active:scale-95"
+                    <button
+                        onClick={buyNow}
+                        disabled={!inStock}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border border-green-600 px-3 py-2.5 text-sm font-semibold text-green-700 transition hover:bg-green-50 active:scale-95 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
                     >
                         <Zap className="h-4 w-4" />
                         Buy now
-                    </Link>
+                    </button>
                 </div>
             </div>
         </div>
