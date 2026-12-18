@@ -1,4 +1,3 @@
-
 const User = require("../models/User");
 
 const getProfile = async (req, res) => {
@@ -23,17 +22,39 @@ const getProfile = async (req, res) => {
     }
 };
 
+// Only the fields that were really sent are changed. Before, a field that was not sent
+// (for example address, from the customer page) could be written as empty.
 const updateProfile = async (req, res) => {
     try {
         const { name, mobile, address } = req.body;
 
+        const changes = {};
+
+        if (name !== undefined) {
+            const clean = String(name).trim();
+
+            if (!clean) {
+                return res.status(400).json({ message: "Name can not be empty" });
+            }
+
+            changes.name = clean;
+        }
+
+        if (mobile !== undefined) {
+            changes.mobile = String(mobile).trim();
+        }
+
+        if (address !== undefined) {
+            changes.address = address;
+        }
+
+        if (Object.keys(changes).length === 0) {
+            return res.status(400).json({ message: "Nothing to update" });
+        }
+
         const user = await User.findByIdAndUpdate(
             req.user.id,
-            {
-                name,
-                mobile,
-                address
-            },
+            { $set: changes },
             {
                 new: true,
                 runValidators: true
@@ -52,6 +73,11 @@ const updateProfile = async (req, res) => {
         });
 
     } catch (error) {
+        // a value the model does not accept (for example a mobile that is too short)
+        if (error.name === "ValidationError") {
+            return res.status(400).json({ message: error.message });
+        }
+
         res.status(500).json({
             message: error.message
         });

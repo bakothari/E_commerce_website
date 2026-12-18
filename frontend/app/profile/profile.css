@@ -1,0 +1,60 @@
+.pf-page { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+.pf-center { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 60px 0; }
+.pf-spin { animation: pf-rotate 1s linear infinite; }
+@keyframes pf-rotate { to { transform: rotate(360deg); } }
+
+.pf-error { display: flex; align-items: center; gap: 6px; color: #b3261e; font-size: 14px; margin: 8px 0; }
+.pf-notice { display: flex; align-items: center; gap: 6px; background: #e3f4ea; color: #1b7a43; padding: 10px 14px; border-radius: 8px; font-size: 14px; margin-bottom: 14px; }
+.pf-hint { color: #666; font-size: 14px; margin: 8px 0 0; }
+
+/* top */
+.pf-hero { display: flex; align-items: center; gap: 16px; background: #1f4037; color: #fff; border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+.pf-hero h1 { font-size: 22px; margin: 0 0 3px; }
+.pf-hero p { margin: 0; opacity: 0.9; font-size: 14px; }
+.pf-hero small { opacity: 0.7; font-size: 12px; }
+.pf-avatar { width: 62px; height: 62px; border-radius: 50%; background: #fff; color: #1f4037; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex-shrink: 0; }
+
+/* cards */
+.pf-card { border: 1px solid #e3e3e3; border-radius: 12px; padding: 16px; margin-bottom: 18px; background: #fff; }
+.pf-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.pf-card-head h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; margin: 0; }
+
+.pf-link-btn { display: inline-flex; align-items: center; gap: 5px; background: none; border: none; color: #1f4037; font-weight: 600; font-size: 14px; cursor: pointer; }
+
+/* details */
+.pf-rows { display: grid; }
+.pf-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #f2f2f2; font-size: 14px; }
+.pf-row span { display: flex; align-items: center; gap: 7px; color: #777; }
+
+/* forms */
+.pf-form { display: grid; gap: 8px; margin-top: 8px; }
+.pf-form label { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.pf-form small { color: #777; font-size: 12px; }
+.pf-form input, .pf-form select { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; box-sizing: border-box; background: #fff; }
+.pf-form input:disabled { background: #f4f4f4; color: #777; }
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+.pf-btn { background: #1f4037; color: #fff; border: 1px solid #1f4037; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pf-btn.secondary { background: #fff; color: #1f4037; }
+.pf-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* addresses */
+.pf-addresses { display: grid; gap: 10px; }
+.pf-address { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border: 1px solid #ececec; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+.pf-address p { margin: 4px 0 0; color: #555; }
+.pf-tag { font-style: normal; font-size: 11px; background: #eef2f0; color: #1f4037; padding: 2px 8px; border-radius: 20px; margin-left: 6px; text-transform: capitalize; }
+.pf-tag.default { background: #1f4037; color: #fff; }
+.pf-icon-btn { background: none; border: none; color: #b3261e; cursor: pointer; padding: 4px; }
+
+/* links */
+.pf-links { display: grid; }
+.pf-link-row { display: flex; align-items: center; gap: 10px; padding: 14px 4px; border: none; border-top: 1px solid #f2f2f2; background: none; color: #222; text-decoration: none; font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; font-family: inherit; }
+.pf-link-row:first-child { border-top: none; }
+.pf-link-row span { margin-left: auto; color: #888; font-size: 12px; font-weight: 400; }
+.pf-link-row.danger { color: #b3261e; }
+
+@media (max-width: 520px) {
+    .pf-grid { grid-template-columns: 1fr; }
+    .pf-link-row span { display: none; }
+}
