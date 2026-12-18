@@ -57,7 +57,28 @@ const orderSchema = new mongoose.Schema({
     source: {
         type: String,
         enum: ["cart", "buynow"]
-    }
+    },
+    cancel: {
+        reason: String,
+        comment: String,
+        at: Date,
+        by: String
+    },
+    refund: {
+        status: String,
+        amount: Number,
+        razorpayRefundId: String,
+        processedAt: Date,
+        error: String
+    },
+    returnRequest: {
+        status: String,
+        reason: String,
+        comment: String,
+        requestedAt: Date,
+        resolvedAt: Date,
+        adminNote: String
+    },
 }, {
     timestamps: true
 });

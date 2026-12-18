@@ -20,6 +20,45 @@ const {
 } = require("../utills/Razorpay");
 
 
+// The customer cancelled the order while the payment window was still open and then paid.
+// The money is here but there is no order to deliver, so it is paid back right away.
+const refundCancelledOrder = async (order, razorpayPaymentId) => {
+
+    if (order.refund && order.refund.status === "PROCESSED") {
+        return;
+    }
+
+    try {
+        const refund = await getClient().payments.refund(razorpayPaymentId, {
+            amount: toPaise(order.bill.total),
+            notes: {
+                orderNumber: order.orderNumber,
+                reason: "Paid after the order was cancelled"
+            }
+        });
+
+        order.refund = {
+            status: "PROCESSED",
+            amount: order.bill.total,
+            razorpayRefundId: refund.id,
+            processedAt: new Date()
+        };
+    }
+    catch (err) {
+        const reason = err?.error?.description || err.message || "Refund failed";
+        console.log("Refund of a cancelled order failed:", reason);
+
+        order.refund = {
+            status: "FAILED",
+            amount: order.bill.total,
+            error: reason
+        };
+    }
+
+    await order.save();
+};
+
+
 // Marks a payment + its order as paid and creates the delivery.
 // It is safe to call twice (the browser AND the webhook both call it).
 const markPaid = async (payment, razorpayPaymentId, extra = {}) => {
@@ -49,6 +88,12 @@ const markPaid = async (payment, razorpayPaymentId, extra = {}) => {
         }
 
         await order.save();
+    }
+
+    // a cancelled order gets no delivery, and the customer gets his money back
+    if (order && order.orderStatus === "cancelled") {
+        await refundCancelledOrder(order, payment.transactionId || razorpayPaymentId);
+        return order;
     }
 
     // every paid order gets a delivery and a delivery partner
@@ -218,6 +263,13 @@ const verifyPayment = async (req, res) => {
             verifiedByBrowser: true,
             method: razorpayPayment.method
         });
+
+        // the order was cancelled while the payment window was open
+        if (order && order.orderStatus === "cancelled") {
+            return res.status(409).json({
+                message: "This order was cancelled, so your payment is being refunded."
+            });
+        }
 
         return res.status(200).json({
             success: true,

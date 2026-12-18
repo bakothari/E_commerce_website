@@ -21,6 +21,7 @@ import Roles from "./Roles"
 import EmailTemplates from "./EmailTempalte.jsx"
 import Profile from "./Profile.jsx";
 import AdminDeliveries from "./AdminDeliveries.jsx";
+import AdminReturns from "./AdminReturns.jsx"; 
 const App = () => {
     return (
         <BrowserRouter>
@@ -48,7 +49,7 @@ const App = () => {
                         <Route path="/banners" element={<Banner />} />
                         <Route path="/email-templates" element={<EmailTemplates />} />
                         <Route path ="/profile" element ={<Profile/>}/>
-
+                        <Route path="/adminReturns" element={<AdminReturns />} />
                         <Route path="adminDeliveries" element={<AdminDeliveries />} />
                     </Route>
                 </Route>

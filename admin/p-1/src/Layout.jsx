@@ -22,7 +22,8 @@ import {
   KeyRound,
   Sprout,
   Mail,
-  Truck
+  Truck,
+  RotateCcw
 } from "lucide-react";
 
 const links = [
@@ -40,6 +41,7 @@ const links = [
   { to: "/roles", label: "Roles", icon: KeyRound },
   { to: "/email-templates", label: "Email Templates", icon: Mail },
   { to: "/adminDeliveries", label: "Deliveries", icon: Truck },
+  { to: "/adminReturns", label: "Returns", icon: RotateCcw },
 ];
 
 // ---------- who is logged in ----------
