@@ -152,6 +152,47 @@ export default function ProductView({ product }: { product: any }) {
         setTimeout(() => setAdded(false), 1500);
     }
 
+    // Buy now: skip the cart and go straight to checkout with ONLY this product.
+    // The checkout page reads "checkout" from sessionStorage and shows the bill.
+    function buyNow() {
+        if (!localStorage.getItem("token")) {
+            toast.info("Please log in to buy this product");
+            window.location.href = process.env.NEXT_PUBLIC_LOGIN_URL ?? "/login";
+            return;
+        }
+
+        if (!selected) {
+            toast.error("Please select an option");
+            return;
+        }
+
+        if (!inStock) {
+            toast.error("Sorry, this product is out of stock");
+            return;
+        }
+
+        if (qty > stock) {
+            toast.warn(`Only ${stock} available`);
+            return;
+        }
+
+        sessionStorage.setItem(
+            "checkout",
+            JSON.stringify({
+                source: "buynow",
+                items: [
+                    {
+                        product: product._id,
+                        variantId: selected._id,
+                        quantity: qty,
+                    },
+                ],
+            })
+        );
+
+        router.push("/checkout");
+    }
+
     // Add to / remove from Wishlist
     function toggleWishlist() {
         if (!localStorage.getItem("token")) {
@@ -445,7 +486,7 @@ export default function ProductView({ product }: { product: any }) {
                             </button>
 
                             <button
-                                onClick={() => addToCart(true)}
+                                onClick={buyNow}
                                 className="flex items-center justify-center gap-2 rounded-xl border-2 border-green-600 py-3 font-semibold text-green-700 transition hover:bg-green-50 active:scale-95"
                             >
                                 <Zap className="h-5 w-5" /> Buy now
